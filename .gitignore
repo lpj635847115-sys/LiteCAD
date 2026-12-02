@@ -1,0 +1,34 @@
+# CAD 临时与备份文件
+*.bak
+*.dwl
+*.dwl2
+*.sv$
+*.ac$
+*.err
+*.log
+acad.lsp
+acaddoc.lsp
+
+# 编译与打包临时产物
+*.fas
+*.vlx
+dist/
+out/
+tmp/
+
+# 操作系统与编辑器无关文件
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.suo
+*.user
+
+# 环境变量、密钥与本地测试数据
+.env
+.env.*
+*.key
+*.pem
+*.secret
+test_output/
