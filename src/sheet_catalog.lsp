@@ -1,8 +1,8 @@
 ;;; ============================================================================
 ;;; LiteCAD - 轻量化 CAD 效率插件工具箱
 ;;; 文件: src/sheet_catalog.lsp
-;;; 说明: 模块五 —— 多图框智能排序、标题栏信息提取与《图纸目录》生成、图框属性批改
-;;; 包含命令: LCCAT, LCBATCHATTR
+;;; 说明: 模块五 —— 多图框智能排序、《图纸目录》生成、多图框批量拆图与属性批改
+;;; 包含命令: LCCAT, LCSPLIT, LCBATCHATTR
 ;;; ============================================================================
 
 ;; 读取块参照 INSERT 的所有属性列表 ((TAG-UPPER . VALUE) ...)
@@ -119,12 +119,125 @@
   )
 )
 
+;; 公共引擎：从选择集提取有效图框，按从上到下、从左到右排序并识别标题栏信息
+;; 返回列表，每项结构: (idx dwg-no dwg-title paper scale-s bb en)
+(defun lc:collect-sorted-sheets (ss / en frames bb p1 p2 w h cx cy avg-h row-tol
+                                      row-groups placed sorted-frames
+                                      res idx paper dwg-no dwg-title scale-s attrs scanned)
+  (setq frames '()
+        avg-h  0.0
+  )
+  (foreach en (lc:ss->elist ss)
+    (setq bb (lc:get-entity-bbox en))
+    (if bb
+      (progn
+        (setq p1 (car bb)
+              p2 (cadr bb)
+              w  (- (car p2) (car p1))
+              h  (- (cadr p2) (cadr p1))
+        )
+        (if (and (> w 100.0) (> h 100.0))
+          (progn
+            (setq cx     (* 0.5 (+ (car p1) (car p2)))
+                  cy     (* 0.5 (+ (cadr p1) (cadr p2)))
+                  frames (cons (list en cx cy w h bb) frames)
+                  avg-h  (+ avg-h h)
+            )
+          )
+        )
+      )
+    )
+  )
+  (if (not frames)
+    nil
+    (progn
+      (setq avg-h      (/ avg-h (float (length frames)))
+            row-tol    (* avg-h 0.45)
+            frames     (vl-sort frames '(lambda (a b) (> (nth 2 a) (nth 2 b))))
+            row-groups '()
+      )
+      (foreach fr frames
+        (setq cy     (nth 2 fr)
+              placed nil
+        )
+        (setq row-groups
+          (mapcar
+            '(lambda (g)
+               (if (and (not placed) (< (abs (- cy (car g))) row-tol))
+                 (progn
+                   (setq placed T)
+                   (cons (* 0.5 (+ (car g) cy)) (append (cdr g) (list fr)))
+                 )
+                 g
+               )
+             )
+            row-groups
+          )
+        )
+        (if (not placed)
+          (setq row-groups (append row-groups (list (list cy fr))))
+        )
+      )
+
+      (setq sorted-frames '())
+      (foreach g row-groups
+        (setq sorted-frames
+          (append sorted-frames
+            (vl-sort (cdr g) '(lambda (a b) (< (nth 1 a) (nth 1 b))))
+          )
+        )
+      )
+
+      (setq res '()
+            idx 1
+      )
+      (foreach fr sorted-frames
+        (setq en        (nth 0 fr)
+              w         (nth 3 fr)
+              h         (nth 4 fr)
+              bb        (nth 5 fr)
+              paper     (lc:guess-paper-size w h)
+              dwg-no    ""
+              dwg-title ""
+              scale-s   ""
+        )
+        (if (= (lc:dxf 0 (entget en)) "INSERT")
+          (progn
+            (setq attrs     (lc:get-block-attrs en)
+                  dwg-no    (lc:match-attr-value attrs '("*图号*" "*DWG*NO*" "*DRAWING*NO*" "*编号*" "NO" "TUHAO"))
+                  dwg-title (lc:match-attr-value attrs '("*图名*" "*图纸名*" "*TITLE*" "*DWG*NAME*" "*NAME*" "TUMING"))
+                  scale-s   (lc:match-attr-value attrs '("*比例*" "*SCALE*" "BL"))
+            )
+          )
+        )
+        (if (or (= dwg-no "") (= dwg-title ""))
+          (progn
+            (setq scanned (lc:scan-titleblock-texts bb))
+            (if (= dwg-no "")    (setq dwg-no    (nth 0 scanned)))
+            (if (= dwg-title "") (setq dwg-title (nth 1 scanned)))
+            (if (= scale-s "")   (setq scale-s   (nth 2 scanned)))
+          )
+        )
+        (if (= dwg-no "")    (setq dwg-no    (strcat "DW-" (lc:pad-zero idx 2))))
+        (if (= dwg-title "") (setq dwg-title "（待补充图名）"))
+        (if (= scale-s "")   (setq scale-s   "-"))
+
+        (setq res
+          (append res
+            (list (list idx dwg-no dwg-title paper scale-s bb en))
+          )
+        )
+        (setq idx (1+ idx))
+      )
+      res
+    )
+  )
+)
+
 ;;; ----------------------------------------------------------------------------
 ;;; 命令 19: LCCAT —— 多图框自动排序（从上到下、从左到右）并生成《图纸目录》
 ;;; ----------------------------------------------------------------------------
-(defun c:LCCAT ( / *error* ss en frames bb p1 p2 w h cx cy avg-h row-tol
-                   row-groups placed attrs dwg-no dwg-title scale-s scanned
-                   sorted-frames rows idx paper headers out-mode base-pt txt-h csv-path)
+(defun c:LCCAT ( / *error* ss sheets rows sh headers out-mode base-pt txt-h csv-path)
   (defun *error* (msg) (lc:handle-error msg))
   (lc:begin-session '("CMDECHO"))
   (princ "\n[LCCAT 图纸目录生成] 请框选模型空间中的所有图框（支持属性图框块或闭合矩形框）: ")
@@ -132,118 +245,25 @@
   (if (not ss)
     (princ "\n未选择任何图框对象。")
     (progn
-      ;; 1. 过滤有效图框（排除过小碎图块与非闭合零散线段）
-      (setq frames '()
-            avg-h  0.0
-      )
-      (foreach en (lc:ss->elist ss)
-        (setq bb (lc:get-entity-bbox en))
-        (if bb
-          (progn
-            (setq p1 (car bb)
-                  p2 (cadr bb)
-                  w  (- (car p2) (car p1))
-                  h  (- (cadr p2) (cadr p1))
-            )
-            ;; 图框宽高均需具备有效幅面尺度（宽与高均大于 100 绘图单位）
-            (if (and (> w 100.0) (> h 100.0))
-              (progn
-                (setq cx     (* 0.5 (+ (car p1) (car p2)))
-                      cy     (* 0.5 (+ (cadr p1) (cadr p2)))
-                      frames (cons (list en cx cy w h bb) frames)
-                      avg-h  (+ avg-h h)
-                )
-              )
-            )
-          )
-        )
-      )
-
-      (if (not frames)
+      (setq sheets (lc:collect-sorted-sheets ss))
+      (if (not sheets)
         (princ "\n未检测到符合图框尺度的图块或矩形框（宽高需大于 100 单位）。")
         (progn
-          ;; 2. 按“从上到下分行（行容差 0.45 倍图框高）、同行从左到右”阅读顺序排序
-          (setq avg-h   (/ avg-h (float (length frames)))
-                row-tol (* avg-h 0.45)
-                frames  (vl-sort frames '(lambda (a b) (> (nth 2 a) (nth 2 b))))
-                row-groups '()
-          )
-          (foreach fr frames
-            (setq cy     (nth 2 fr)
-                  placed nil
-            )
-            (setq row-groups
-              (mapcar
-                '(lambda (g)
-                   (if (and (not placed) (< (abs (- cy (car g))) row-tol))
-                     (progn
-                       (setq placed T)
-                       (cons (* 0.5 (+ (car g) cy)) (append (cdr g) (list fr)))
-                     )
-                     g
-                   )
+          (setq rows
+            (mapcar
+              '(lambda (sh)
+                 (list
+                   (itoa (nth 0 sh))
+                   (nth 1 sh)
+                   (nth 2 sh)
+                   (nth 3 sh)
+                   (nth 4 sh)
+                   ""
                  )
-                row-groups
-              )
-            )
-            (if (not placed)
-              (setq row-groups (append row-groups (list (list cy fr))))
+               )
+              sheets
             )
           )
-
-          (setq sorted-frames '())
-          (foreach g row-groups
-            (setq sorted-frames
-              (append sorted-frames
-                (vl-sort (cdr g) '(lambda (a b) (< (nth 1 a) (nth 1 b))))
-              )
-            )
-          )
-
-          ;; 3. 提取每张图框的图号、图名、图幅与比例
-          (setq rows '()
-                idx  1
-          )
-          (foreach fr sorted-frames
-            (setq en    (nth 0 fr)
-                  w     (nth 3 fr)
-                  h     (nth 4 fr)
-                  bb    (nth 5 fr)
-                  paper (lc:guess-paper-size w h)
-                  dwg-no    ""
-                  dwg-title ""
-                  scale-s   ""
-            )
-            (if (= (lc:dxf 0 (entget en)) "INSERT")
-              (progn
-                (setq attrs     (lc:get-block-attrs en)
-                      dwg-no    (lc:match-attr-value attrs '("*图号*" "*DWG*NO*" "*DRAWING*NO*" "*编号*" "NO" "TUHAO"))
-                      dwg-title (lc:match-attr-value attrs '("*图名*" "*图纸名*" "*TITLE*" "*DWG*NAME*" "*NAME*" "TUMING"))
-                      scale-s   (lc:match-attr-value attrs '("*比例*" "*SCALE*" "BL"))
-                )
-              )
-            )
-            ;; 若属性未提取全，则扫描右下角标题栏文字补充
-            (if (or (= dwg-no "") (= dwg-title ""))
-              (progn
-                (setq scanned (lc:scan-titleblock-texts bb))
-                (if (= dwg-no "")    (setq dwg-no    (nth 0 scanned)))
-                (if (= dwg-title "") (setq dwg-title (nth 1 scanned)))
-                (if (= scale-s "")   (setq scale-s   (nth 2 scanned)))
-              )
-            )
-            (if (= dwg-no "")    (setq dwg-no    (strcat "DW-" (lc:pad-zero idx 2))))
-            (if (= dwg-title "") (setq dwg-title "（待补充图名）"))
-            (if (= scale-s "")   (setq scale-s   "-"))
-
-            (setq rows
-              (append rows
-                (list (list (itoa idx) dwg-no dwg-title paper scale-s ""))
-              )
-            )
-            (setq idx (1+ idx))
-          )
-
           (setq headers '("序号" "图号" "图纸名称" "图幅" "比例" "备注"))
           (initget "Table CSV Both")
           (setq out-mode (getkword "\n选择《图纸目录》输出方式 [绘制图面目录表(Table)/导出Excel(CSV)/同时输出(Both)] <Both>: "))
@@ -271,6 +291,99 @@
                   (princ "\n导出失败: 文件可能正被 Excel 占用。")
                 )
               )
+            )
+          )
+        )
+      )
+    )
+  )
+  (lc:end-session)
+)
+
+;;; ----------------------------------------------------------------------------
+;;; 命令 19A (v1.1): LCSPLIT —— 多图框按“序号_图号_图名”一键批量拆分为独立 DWG 文件
+;;; ----------------------------------------------------------------------------
+(defun c:LCSPLIT ( / *error* ss sheets pick-file out-dir used-names ok-cnt
+                     sh idx dwg-no dwg-title bb p1 p2 sub-ss base-name final-name
+                     dup-i full-dwg)
+  (defun *error* (msg) (lc:handle-error msg))
+  (lc:begin-session '("CMDECHO" "FILEDIA" "EXPERT" "OSMODE"))
+  (princ "\n[LCSPLIT 批量拆图] 请框选需要拆分为独立 DWG 的所有图框: ")
+  (setq ss (ssget '((0 . "INSERT,LWPOLYLINE"))))
+  (if (not ss)
+    (princ "\n未选择任何图框对象。")
+    (progn
+      (setq sheets (lc:collect-sorted-sheets ss))
+      (if (not sheets)
+        (princ "\n未检测到有效图框（图框宽高需大于 100 绘图单位）。")
+        (progn
+          (setq pick-file
+            (getfiled
+              "请选择拆分后独立 DWG 的保存文件夹（直接点击【保存】即可选定当前目录）"
+              "在此目录输出拆分图纸"
+              "dwg"
+              1
+            )
+          )
+          (if (not pick-file)
+            (princ "\n未选择输出目录，拆图已取消。")
+            (progn
+              (setq out-dir (vl-filename-directory pick-file))
+              (if (not (member (substr out-dir (strlen out-dir) 1) '("\\" "/")))
+                (setq out-dir (strcat out-dir "\\"))
+              )
+              (setvar "FILEDIA" 0)
+              (setvar "EXPERT" 5)
+              (setvar "OSMODE" 0)
+              (setq used-names '()
+                    ok-cnt     0
+              )
+
+              (foreach sh sheets
+                (setq idx       (nth 0 sh)
+                      dwg-no    (nth 1 sh)
+                      dwg-title (nth 2 sh)
+                      bb        (nth 5 sh)
+                      p1        (car bb)
+                      p2        (cadr bb)
+                )
+                ;; 选取该图框窗口内的全部对象（含图框与内部构件）
+                (setq sub-ss (ssget "_C" p1 p2))
+                (if sub-ss
+                  (progn
+                    (setq base-name
+                      (if (= dwg-title "（待补充图名）")
+                        (lc:sanitize-filename (strcat (lc:pad-zero idx 2) "_" dwg-no))
+                        (lc:sanitize-filename (strcat (lc:pad-zero idx 2) "_" dwg-no "_" dwg-title))
+                      )
+                    )
+                    (setq final-name base-name
+                          dup-i      2
+                    )
+                    (while (member (strcase final-name) used-names)
+                      (setq final-name (strcat base-name "_" (itoa dup-i))
+                            dup-i      (1+ dup-i)
+                      )
+                    )
+                    (setq used-names (cons (strcase final-name) used-names)
+                          full-dwg   (strcat out-dir final-name ".dwg")
+                    )
+                    (if (findfile full-dwg)
+                      (vl-file-delete full-dwg)
+                    )
+                    ;; 以图框左下角为新图纸原点执行写块，随后立即用 OOPS 恢复原图对象
+                    (vl-cmdf "_.-WBLOCK" full-dwg "" p1 sub-ss "")
+                    (vl-cmdf "_.OOPS")
+                    (if (findfile full-dwg)
+                      (progn
+                        (setq ok-cnt (1+ ok-cnt))
+                        (princ (strcat "\n  -> 已导出 [" (itoa ok-cnt) "/" (itoa (length sheets)) "]: " final-name ".dwg"))
+                      )
+                    )
+                  )
+                )
+              )
+              (princ (strcat "\n[LCSPLIT 拆图完成] 共成功导出 " (itoa ok-cnt) " 张独立 DWG 图纸至目录: " out-dir))
             )
           )
         )

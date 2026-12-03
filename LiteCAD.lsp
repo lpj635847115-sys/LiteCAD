@@ -8,12 +8,12 @@
 ;;; 快速上手:
 ;;;   1. 将 LiteCAD.lsp 直接拖入 CAD 绘图窗口（或输入 APPLOAD 加载）；
 ;;;   2. 在命令行输入 LC 回车，即可打开可视化效率总控面板；
-;;;   3. 输入 LCHELP 可在命令行查看全部 20 个精选命令速查表。
+;;;   3. 输入 LCHELP 可在命令行查看全部 26 个精选命令速查表。
 ;;; ============================================================================
 
 (vl-load-com)
 
-(setq *lc:version* "1.0.0")
+(setq *lc:version* "1.1.0")
 
 ;; 提取文件完整路径所在的目录（保留末尾反斜杠）
 (defun lc:dir-of-file (filepath / dir)
@@ -161,14 +161,20 @@
                 ("cmd_LCCALC"      . c:LCCALC)
                 ("cmd_LCALIGN"     . c:LCALIGN)
                 ("cmd_LCAFFIX"     . c:LCAFFIX)
+                ("cmd_LCTCOPY"     . c:LCTCOPY)
+                ("cmd_LCTJOIN"     . c:LCTJOIN)
+                ("cmd_LCFIND"      . c:LCFIND)
                 ("cmd_LCSTAT"      . c:LCSTAT)
                 ("cmd_LCT2CSV"     . c:LCT2CSV)
+                ("cmd_LCCSV2T"     . c:LCCSV2T)
                 ("cmd_LCCRD"       . c:LCCRD)
+                ("cmd_LCIMPCRD"    . c:LCIMPCRD)
                 ("cmd_LCAREA"      . c:LCAREA)
                 ("cmd_LCCEN"       . c:LCCEN)
                 ("cmd_LCDIMALIGN"  . c:LCDIMALIGN)
                 ("cmd_LCBOX"       . c:LCBOX)
                 ("cmd_LCCAT"       . c:LCCAT)
+                ("cmd_LCSPLIT"     . c:LCSPLIT)
                 ("cmd_LCBATCHATTR" . c:LCBATCHATTR)
                 ("cmd_LCHELP"      . c:LCHELP)
               )
@@ -211,17 +217,22 @@
   (princ "\n   LCLON        一键全开并解冻所有图层")
   (princ "\n   LCLMRG       点选源图层对象一键归并至目标图层")
   (princ "\n----------------------------------------------------------------------")
-  (princ "\n 【二、文字排版与智能编号】")
+  (princ "\n 【二、文字排版、编号与深度编辑】")
   (princ "\n   LCNUM        智能递增编号刷（保留前导零，支持替换文字或连续布点）")
   (princ "\n   LCSUM        框选图面数值文字一键求和、均值统计并写入结果")
   (princ "\n   LCCALC       图面数字/标高批量加减乘除（保留原前后缀与正负号）")
   (princ "\n   LCALIGN      独立文字极速左/中/右对齐与竖向等距排列")
   (princ "\n   LCAFFIX      框选文字批量添加统一前缀与后缀")
+  (princ "\n   LCTCOPY      文字内容刷（点选源文字刷向目标文字，保留目标位置与格式）")
+  (princ "\n   LCTJOIN      零碎单行/多行文字按阅读顺序一键智能合并")
+  (princ "\n   LCFIND       框选区域或全图文字/块属性极速批量查找替换")
   (princ "\n----------------------------------------------------------------------")
-  (princ "\n 【三、工程算量与 Excel 互通】")
+  (princ "\n 【三、工程算量与 Excel 双向互通】")
   (princ "\n   LCSTAT       框选综合算量汇总（统计数量/长度/面积，制表或导 CSV）")
   (princ "\n   LCT2CSV      CAD“假表格”智能识别行列还原导出 Excel (CSV)")
+  (princ "\n   LCCSV2T      读取本地 CSV 表格直接在图面生成原生矢量表格")
   (princ "\n   LCCRD        多段线顶点/点坐标批量提取、拐点编号与导表")
+  (princ "\n   LCIMPCRD     读取 CSV 坐标文件批量展点、标点号并自动连多段线")
   (princ "\n----------------------------------------------------------------------")
   (princ "\n 【四、快速绘图与标注增强】")
   (princ "\n   LCAREA       闭合多段线/圆/填充一键居中标注面积与周长")
@@ -229,8 +240,9 @@
   (princ "\n   LCDIMALIGN   参差不齐的线性/斜向尺寸标注一键拉齐")
   (princ "\n   LCBOX        框选复杂图形一键生成最小外包络矩形框（支持外扩）")
   (princ "\n----------------------------------------------------------------------")
-  (princ "\n 【五、图框排序与图纸目录】")
+  (princ "\n 【五、图框目录与批量拆图】")
   (princ "\n   LCCAT        多图框自动按行列排序并生成《图纸目录》（制表+导CSV）")
+  (princ "\n   LCSPLIT      多图框按“序号_图号_图名”一键批量拆分为独立 DWG 文件")
   (princ "\n   LCBATCHATTR  跨多张图框批量修改指定块属性（如日期/版次/项目名）")
   (princ "\n======================================================================\n")
   (princ)

@@ -52,7 +52,7 @@ foreach ($rel in $moduleFiles) {
 }
 
 $embeddedLoader = @"
-(setq *lc:version* "1.0.0")
+(setq *lc:version* "1.1.0")
 
 ;; 动态生成临时 DCL 文件并打开可视化效率面板
 (defun c:LC ( / tmp-dcl fp dcl-id chosen cmd-map pair fn)
@@ -83,14 +83,20 @@ $($escapedDcl -join "`r`n")
             ("cmd_LCCALC"      . c:LCCALC)
             ("cmd_LCALIGN"     . c:LCALIGN)
             ("cmd_LCAFFIX"     . c:LCAFFIX)
+            ("cmd_LCTCOPY"     . c:LCTCOPY)
+            ("cmd_LCTJOIN"     . c:LCTJOIN)
+            ("cmd_LCFIND"      . c:LCFIND)
             ("cmd_LCSTAT"      . c:LCSTAT)
             ("cmd_LCT2CSV"     . c:LCT2CSV)
+            ("cmd_LCCSV2T"     . c:LCCSV2T)
             ("cmd_LCCRD"       . c:LCCRD)
+            ("cmd_LCIMPCRD"    . c:LCIMPCRD)
             ("cmd_LCAREA"      . c:LCAREA)
             ("cmd_LCCEN"       . c:LCCEN)
             ("cmd_LCDIMALIGN"  . c:LCDIMALIGN)
             ("cmd_LCBOX"       . c:LCBOX)
             ("cmd_LCCAT"       . c:LCCAT)
+            ("cmd_LCSPLIT"     . c:LCSPLIT)
             ("cmd_LCBATCHATTR" . c:LCBATCHATTR)
             ("cmd_LCHELP"      . c:LCHELP)
           )
@@ -120,7 +126,7 @@ $($escapedDcl -join "`r`n")
 
 (defun c:LCHELP ()
   (textscr)
-  (princ "\n[LiteCAD 单文件版] 核心命令: LC(面板) | LCZ, LCPURGE, LCLOFF, LCLISO, LCLON, LCLMRG | LCNUM, LCSUM, LCCALC, LCALIGN, LCAFFIX | LCSTAT, LCT2CSV, LCCRD | LCAREA, LCCEN, LCDIMALIGN, LCBOX | LCCAT, LCBATCHATTR\n")
+  (princ "\n[LiteCAD v1.1.0 单文件版] 核心命令: LC(面板) | LCZ, LCPURGE, LCLOFF, LCLISO, LCLON, LCLMRG | LCNUM, LCSUM, LCCALC, LCALIGN, LCAFFIX, LCTCOPY, LCTJOIN, LCFIND | LCSTAT, LCT2CSV, LCCSV2T, LCCRD, LCIMPCRD | LCAREA, LCCEN, LCDIMALIGN, LCBOX | LCCAT, LCSPLIT, LCBATCHATTR\n")
   (princ)
 )
 

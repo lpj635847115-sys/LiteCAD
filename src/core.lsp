@@ -148,6 +148,45 @@
   )
 )
 
+;; 单遍安全全局字符串替换（避免新串包含旧串时引发死循环）
+(defun lc:str-replace-all (src old-sub new-sub / old-len pos res start)
+  (if (or (not src) (= src "") (not old-sub) (= old-sub ""))
+    (if src src "")
+    (progn
+      (setq old-len (strlen old-sub)
+            start   0
+            res     ""
+      )
+      (while (setq pos (vl-string-search old-sub src start))
+        (setq res   (strcat res (substr src (1+ start) (- pos start)) new-sub)
+              start (+ pos old-len)
+        )
+      )
+      (strcat res (substr src (1+ start)))
+    )
+  )
+)
+
+;; 清洗 Windows 文件名中的非法字符（替换 \ / : * ? " < > | 为下划线）
+(defun lc:sanitize-filename (name / bad-chars res i len ch)
+  (setq bad-chars '("\\" "/" ":" "*" "?" "\"" "<" ">" "|")
+        name      (lc:str-trim name)
+        len       (strlen name)
+        res       ""
+        i         1
+  )
+  (while (<= i len)
+    (setq ch (substr name i 1))
+    (if (or (member ch bad-chars) (< (ascii ch) 32))
+      (setq res (strcat res "_"))
+      (setq res (strcat res ch))
+    )
+    (setq i (1+ i))
+  )
+  (setq res (vl-string-trim " ._" res))
+  (if (= res "") "未命名图纸" res)
+)
+
 ;; 清理 MTEXT 中的格式控制符（如 {\fSimSun|...;内容}、\P 等）提取纯文本
 (defun lc:clean-mtext (str / len i ch nxt res in-ctrl)
   (if (not str)
@@ -522,6 +561,106 @@
       )
       (close fp)
       T
+    )
+  )
+)
+
+;; 解析单行 CSV / TSV 文本为单元格字符串列表（支持双引号包裹与双引号转义）
+(defun lc:parse-csv-line (line / sep len i ch nxt in-quote cur cells)
+  (if (not line)
+    '()
+    (progn
+      ;; 若行中不含逗号但含制表符，则自动切换为制表符分隔
+      (setq sep (if (and (not (vl-string-search "," line)) (vl-string-search "\t" line)) "\t" ",")
+            len (strlen line)
+            i   1
+            in-quote nil
+            cur ""
+            cells '()
+      )
+      (while (<= i len)
+        (setq ch (substr line i 1))
+        (cond
+          (in-quote
+            (if (= ch "\"")
+              (if (and (< i len) (= (substr line (1+ i) 1) "\""))
+                (progn
+                  (setq cur (strcat cur "\"")
+                        i   (+ i 2)
+                  )
+                )
+                (progn
+                  (setq in-quote nil
+                        i        (1+ i)
+                  )
+                )
+              )
+              (progn
+                (setq cur (strcat cur ch)
+                      i   (1+ i)
+                )
+              )
+            )
+          )
+          ((= ch "\"")
+            (setq in-quote T
+                  i        (1+ i)
+            )
+          )
+          ((= ch sep)
+            (setq cells (append cells (list (lc:str-trim cur)))
+                  cur   ""
+                  i     (1+ i)
+            )
+          )
+          (T
+            (setq cur (strcat cur ch)
+                  i   (1+ i)
+            )
+          )
+        )
+      )
+      (append cells (list (lc:str-trim cur)))
+    )
+  )
+)
+
+;; 读取本地 CSV 文件并返回非空二维字符串表（自动剥离首行可能存在的 UTF-8 BOM）
+(defun lc:read-csv (filepath / fp line first-line rows cols has-val)
+  (setq fp (open filepath "r"))
+  (if (not fp)
+    nil
+    (progn
+      (setq rows       '()
+            first-line T
+      )
+      (while (setq line (read-line fp))
+        (if first-line
+          (progn
+            ;; 剥离可能存在的 UTF-8 BOM 头字节 (239 187 191)
+            (if (and (>= (strlen line) 3)
+                     (= (ascii (substr line 1 1)) 239)
+                     (= (ascii (substr line 2 1)) 187)
+                     (= (ascii (substr line 3 1)) 191)
+                )
+              (setq line (substr line 4))
+            )
+            (setq first-line nil)
+          )
+        )
+        (if (/= (lc:str-trim line) "")
+          (progn
+            (setq cols    (lc:parse-csv-line line)
+                  has-val (vl-some '(lambda (c) (/= c "")) cols)
+            )
+            (if has-val
+              (setq rows (append rows (list cols)))
+            )
+          )
+        )
+      )
+      (close fp)
+      rows
     )
   )
 )

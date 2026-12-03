@@ -1,8 +1,8 @@
 ;;; ============================================================================
 ;;; LiteCAD - 轻量化 CAD 效率插件工具箱
 ;;; 文件: src/stat_table.lsp
-;;; 说明: 模块三 —— 工程算量分类汇总、CAD“假表格”导出 Excel 与坐标提取
-;;; 包含命令: LCSTAT, LCT2CSV, LCCRD
+;;; 说明: 模块三 —— 工程算量分类汇总、CAD↔Excel 双向表格互通与坐标展点提取
+;;; 包含命令: LCSTAT, LCT2CSV, LCCRD, LCCSV2T, LCIMPCRD
 ;;; ============================================================================
 
 ;; 获取图块对象的真实块名（自动兼容动态块 EffectiveName）
@@ -458,6 +458,225 @@
                   (princ "\n导出失败: 文件可能正被占用。")
                 )
               )
+            )
+          )
+        )
+      )
+    )
+  )
+  (lc:end-session)
+)
+
+;; 判断字符串是否为纯数值（支持正负号与小数点，不含多余字母）
+(defun lc:numeric-str-p (s / trimmed parts)
+  (setq trimmed (lc:str-trim s))
+  (if (= trimmed "")
+    nil
+    (progn
+      (setq parts (lc:extract-number-parts trimmed))
+      (and parts
+           (= (nth 0 parts) "")
+           (= (nth 2 parts) "")
+      )
+    )
+  )
+)
+
+;;; ----------------------------------------------------------------------------
+;;; 命令 14A (v1.1): LCCSV2T —— 读取本地 CSV 表格直接在 CAD 图面绘制原生矢量表格
+;;; ----------------------------------------------------------------------------
+(defun c:LCCSV2T ( / *error* csv-path raw-rows max-cols norm-rows r pad-len
+                     def-title title headers data-rows base-pt txt-h)
+  (defun *error* (msg) (lc:handle-error msg))
+  (lc:begin-session '("CMDECHO"))
+  (setq csv-path (getfiled "选择要导入生成 CAD 原生表格的 CSV 文件" "" "csv" 0))
+  (if (not csv-path)
+    (princ "\n未选择 CSV 文件。")
+    (progn
+      (setq raw-rows (lc:read-csv csv-path))
+      (if (not raw-rows)
+        (princ "\n读取失败或 CSV 文件内容为空。")
+        (progn
+          ;; 计算最大列数并补齐不等长行
+          (setq max-cols (apply 'max (mapcar 'length raw-rows))
+                norm-rows '()
+          )
+          (foreach r raw-rows
+            (setq pad-len (- max-cols (length r)))
+            (while (> pad-len 0)
+              (setq r       (append r '(""))
+                    pad-len (1- pad-len)
+              )
+            )
+            (setq norm-rows (append norm-rows (list r)))
+          )
+
+          (setq def-title (vl-filename-base csv-path))
+          (setq title (getstring T (strcat "\n请输入表格总标题 <" def-title ">: ")))
+          (if (or (not title) (= (lc:str-trim title) ""))
+            (setq title def-title)
+          )
+
+          (setq headers   (car norm-rows)
+                data-rows (cdr norm-rows)
+                txt-h     (lc:prompt-text-height "请输入导入表格正文字高")
+                base-pt   (getpoint "\n请点击表格左上角放置点: ")
+          )
+          (if base-pt
+            (progn
+              (lc:draw-table base-pt title headers data-rows txt-h)
+              (princ (strcat "\n[LCCSV2T 完成] 已成功将 CSV 导入为原生矢量表格（共 "
+                             (itoa (length norm-rows)) " 行 × " (itoa max-cols) " 列）。"))
+            )
+          )
+        )
+      )
+    )
+  )
+  (lc:end-session)
+)
+
+;;; ----------------------------------------------------------------------------
+;;; 命令 14B (v1.1): LCIMPCRD —— 读取 CSV 坐标文件批量展点、标号并自动连多段线
+;;; ----------------------------------------------------------------------------
+(defun c:LCIMPCRD ( / *error* csv-path raw-rows coord-sys line-mode txt-h
+                      pts-data auto-idx r c0 c1 c2 c3 pt-id v1 v2 vz x y
+                      poly-dxf min-x min-y max-x max-y margin item p)
+  (defun *error* (msg) (lc:handle-error msg))
+  (lc:begin-session '("CMDECHO" "OSMODE"))
+  (setq csv-path (getfiled "选择要展点的坐标表文件 (CSV / TXT)" "" "csv;txt" 0))
+  (if (not csv-path)
+    (princ "\n未选择坐标文件。")
+    (progn
+      (setq raw-rows (lc:read-csv csv-path))
+      (if (not raw-rows)
+        (princ "\n坐标文件为空或无法读取。")
+        (progn
+          (initget "CAD Survey")
+          (setq coord-sys (getkword "\n选择文件中坐标列顺序 [CAD数学坐标 X,Y(CAD)/测量大地坐标 N=Y,E=X(Survey)] <CAD>: "))
+          (if (not coord-sys) (setq coord-sys "CAD"))
+
+          (initget "None Open Closed")
+          (setq line-mode (getkword "\n选择展点连线方式 [仅展点不连线(None)/顺次连折线(Open)/连闭合多段线(Closed)] <Open>: "))
+          (if (not line-mode) (setq line-mode "Open"))
+
+          (setq txt-h    (lc:prompt-text-height "请输入展点编号字高")
+                pts-data '()
+                auto-idx 1
+          )
+          (setvar "OSMODE" 0)
+
+          (foreach r raw-rows
+            (setq c0 (if (nth 0 r) (nth 0 r) "")
+                  c1 (if (nth 1 r) (nth 1 r) "")
+                  c2 (if (nth 2 r) (nth 2 r) "")
+                  c3 (if (nth 3 r) (nth 3 r) "")
+                  pt-id nil
+            )
+            (cond
+              ;; 格式 A: 无点号列，前两列直接为数值 (X, Y, [Z])
+              ((and (lc:numeric-str-p c0) (lc:numeric-str-p c1))
+                (setq pt-id (strcat "P" (itoa auto-idx))
+                      v1    (atof c0)
+                      v2    (atof c1)
+                      vz    (if (lc:numeric-str-p c2) (atof c2) 0.0)
+                )
+              )
+              ;; 格式 B: 第1列为点号，第2、3列为数值 (点号, X, Y, [Z])
+              ((and (/= c0 "") (lc:numeric-str-p c1) (lc:numeric-str-p c2))
+                (setq pt-id c0
+                      v1    (atof c1)
+                      v2    (atof c2)
+                      vz    (if (lc:numeric-str-p c3) (atof c3) 0.0)
+                )
+              )
+            )
+            (if pt-id
+              (progn
+                (if (= coord-sys "Survey")
+                  ;; 测量坐标系: 第1个数为北坐标 N(对应CAD的Y)，第2个数为东坐标 E(对应CAD的X)
+                  (setq x v2
+                        y v1
+                  )
+                  (setq x v1
+                        y v2
+                  )
+                )
+                (setq pts-data (append pts-data (list (list pt-id x y vz)))
+                      auto-idx (1+ auto-idx)
+                )
+              )
+            )
+          )
+
+          (if (not pts-data)
+            (princ "\n未在文件中识别到有效的坐标数据行，请检查列分隔符。")
+            (progn
+              (setq min-x (nth 1 (car pts-data))
+                    max-x min-x
+                    min-y (nth 2 (car pts-data))
+                    max-y min-y
+              )
+              ;; 绘制点、圆圈标记与点号文字
+              (foreach item pts-data
+                (setq p (list (nth 1 item) (nth 2 item) (nth 3 item)))
+                (entmakex (list '(0 . "POINT") (cons 8 (getvar "CLAYER")) (cons 10 p)))
+                (entmakex
+                  (list
+                    '(0 . "CIRCLE")
+                    (cons 8 (getvar "CLAYER"))
+                    (cons 10 (list (car p) (cadr p) 0.0))
+                    (cons 40 (* txt-h 0.35))
+                    '(62 . 1)
+                  )
+                )
+                (lc:make-text
+                  (list (+ (car p) (* txt-h 0.5)) (+ (cadr p) (* txt-h 0.5)))
+                  (nth 0 item)
+                  txt-h
+                  nil
+                  2
+                )
+                (setq min-x (min min-x (car p))
+                      max-x (max max-x (car p))
+                      min-y (min min-y (cadr p))
+                      max-y (max max-y (cadr p))
+                )
+              )
+
+              ;; 按需连接多段线
+              (if (and (/= line-mode "None") (>= (length pts-data) 2))
+                (progn
+                  (setq poly-dxf
+                    (list
+                      '(0 . "LWPOLYLINE")
+                      '(100 . "AcDbEntity")
+                      (cons 8 (getvar "CLAYER"))
+                      '(62 . 3)
+                      '(100 . "AcDbPolyline")
+                      (cons 90 (length pts-data))
+                      (cons 70 (if (= line-mode "Closed") 1 0))
+                    )
+                  )
+                  (foreach item pts-data
+                    (setq poly-dxf
+                      (append poly-dxf (list (cons 10 (list (nth 1 item) (nth 2 item)))))
+                    )
+                  )
+                  (entmakex poly-dxf)
+                )
+              )
+
+              ;; 自动缩放视图聚焦至展点区域
+              (setq margin (max (* (- max-x min-x) 0.15) (* (- max-y min-y) 0.15) (* txt-h 10.0)))
+              (vl-catch-all-apply 'vla-ZoomWindow
+                (list
+                  (vlax-get-acad-object)
+                  (vlax-3d-point (list (- min-x margin) (- min-y margin) 0.0))
+                  (vlax-3d-point (list (+ max-x margin) (+ max-y margin) 0.0))
+                )
+              )
+              (princ (strcat "\n[LCIMPCRD 完成] 已成功展点 " (itoa (length pts-data)) " 个，并已自动定位至展点视图范围。"))
             )
           )
         )

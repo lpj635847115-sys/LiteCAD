@@ -1,8 +1,8 @@
 ;;; ============================================================================
 ;;; LiteCAD - 轻量化 CAD 效率插件工具箱
 ;;; 文件: src/text_num.lsp
-;;; 说明: 模块二 —— 文字极速排版、智能递增排号与图面数值计算
-;;; 包含命令: LCNUM, LCSUM, LCCALC, LCALIGN, LCAFFIX
+;;; 说明: 模块二 —— 文字极速排版、智能递增排号、图面数值计算与深度编辑
+;;; 包含命令: LCNUM, LCSUM, LCCALC, LCALIGN, LCAFFIX, LCTCOPY, LCTJOIN, LCFIND
 ;;; ============================================================================
 
 ;; 安全设置 TEXT 或 MTEXT 图元的文本内容
@@ -340,6 +340,239 @@
             (setq cnt (1+ cnt))
           )
           (princ (strcat "\n[LCAFFIX 完成] 已为 " (itoa cnt) " 个文字批量添加前后缀。"))
+        )
+      )
+    )
+  )
+  (lc:end-session)
+)
+
+;;; ----------------------------------------------------------------------------
+;;; 命令 11A (v1.1): LCTCOPY —— 文字内容刷（仅刷取文字内容，完美保留目标位置/字高/角度/图层）
+;;; ----------------------------------------------------------------------------
+(defun c:LCTCOPY ( / *error* src-sel src-en src-typ src-str dst-sel dst-en dst-typ cnt)
+  (defun *error* (msg) (lc:handle-error msg))
+  (lc:begin-session '("CMDECHO"))
+  (setq src-sel (nentsel "\n[LCTCOPY 文字内容刷] 请点选【源文字】（支持单行/多行文字或块内属性文字）: "))
+  (if (not src-sel)
+    (princ "\n未选择源文字。")
+    (progn
+      (setq src-en  (car src-sel)
+            src-typ (lc:dxf 0 (entget src-en))
+      )
+      (cond
+        ((member src-typ '("TEXT" "ATTRIB" "ATTDEF"))
+          (setq src-str (lc:dxf 1 (entget src-en)))
+        )
+        ((= src-typ "MTEXT")
+          (setq src-str (lc:get-entity-text src-en))
+        )
+        (T (setq src-str nil))
+      )
+      (if (not src-str)
+        (princ "\n所选对象不包含可复制的文字内容。")
+        (progn
+          (princ (strcat "\n已拾取源内容: \"" src-str "\""))
+          (setq cnt 0)
+          (while (setq dst-sel (nentsel "\n请依次点选要刷入内容的【目标文字】（回车结束）: "))
+            (setq dst-en  (car dst-sel)
+                  dst-typ (lc:dxf 0 (entget dst-en))
+            )
+            (if (member dst-typ '("TEXT" "MTEXT" "ATTRIB" "ATTDEF"))
+              (progn
+                (lc:set-entity-text dst-en src-str)
+                (if (member dst-typ '("ATTRIB" "ATTDEF"))
+                  (entupd dst-en)
+                )
+                (setq cnt (1+ cnt))
+              )
+              (princ "\n所选目标不是文字或属性对象，请重选。")
+            )
+          )
+          (princ (strcat "\n[LCTCOPY 完成] 已成功将内容刷入 " (itoa cnt) " 个目标文字。"))
+        )
+      )
+    )
+  )
+  (lc:end-session)
+)
+
+;;; ----------------------------------------------------------------------------
+;;; 命令 11B (v1.1): LCTJOIN —— 零碎单行/多行文字按阅读顺序一键智能合并
+;;; ----------------------------------------------------------------------------
+(defun c:LCTJOIN ( / *error* ss sep items bb cx cy th txt avg-h min-x max-x min-y max-y
+                     span-x span-y row-tol row-groups placed sorted-items
+                     keep-en merged first-p it)
+  (defun *error* (msg) (lc:handle-error msg))
+  (lc:begin-session '("CMDECHO"))
+  (princ "\n[LCTJOIN 碎文字合并] 请框选需要拼接合并的多个零碎文字: ")
+  (setq ss (ssget '((0 . "TEXT,MTEXT"))))
+  (if (or (not ss) (< (sslength ss) 2))
+    (princ "\n请至少选择 2 个需要合并的文字对象。")
+    (progn
+      (setq sep (getstring T "\n请输入连接分隔符（直接回车表示紧邻无缝拼接，可输入空格）: "))
+      (if (not sep) (setq sep ""))
+
+      (setq items '()
+            avg-h 0.0
+      )
+      (foreach en (lc:ss->elist ss)
+        (setq txt (lc:get-entity-text en)
+              th  (lc:dxf 40 (entget en))
+              bb  (lc:get-entity-bbox en)
+        )
+        (if (or (not th) (<= th 0.0)) (setq th 2.5))
+        (if bb
+          (setq cx (caar bb)
+                cy (* 0.5 (+ (cadar bb) (cadadr bb)))
+          )
+          (setq cx (car (lc:dxf 10 (entget en)))
+                cy (cadr (lc:dxf 10 (entget en)))
+          )
+        )
+        (setq items (cons (list en cx cy txt) items)
+              avg-h (+ avg-h th)
+        )
+      )
+
+      (setq avg-h  (/ avg-h (float (length items)))
+            min-x  (apply 'min (mapcar 'cadr items))
+            max-x  (apply 'max (mapcar 'cadr items))
+            min-y  (apply 'min (mapcar 'caddr items))
+            max-y  (apply 'max (mapcar 'caddr items))
+            span-x (- max-x min-x)
+            span-y (- max-y min-y)
+      )
+
+      ;; 若竖向高差小于 0.8 倍字高，直接按水平从左到右排；否则分行后每行从左到右排
+      (if (< span-y (* avg-h 0.8))
+        (setq sorted-items (vl-sort items '(lambda (a b) (< (cadr a) (cadr b)))))
+        (progn
+          (setq row-tol (* avg-h 0.8)
+                items   (vl-sort items '(lambda (a b) (> (caddr a) (caddr b))))
+                row-groups '()
+          )
+          (foreach it items
+            (setq cy     (caddr it)
+                  placed nil
+            )
+            (setq row-groups
+              (mapcar
+                '(lambda (g)
+                   (if (and (not placed) (< (abs (- cy (car g))) row-tol))
+                     (progn
+                       (setq placed T)
+                       (cons (* 0.5 (+ (car g) cy)) (append (cdr g) (list it)))
+                     )
+                     g
+                   )
+                 )
+                row-groups
+              )
+            )
+            (if (not placed)
+              (setq row-groups (append row-groups (list (list cy it))))
+            )
+          )
+          (setq sorted-items '())
+          (foreach g row-groups
+            (setq sorted-items
+              (append sorted-items
+                (vl-sort (cdr g) '(lambda (a b) (< (cadr a) (cadr b))))
+              )
+            )
+          )
+        )
+      )
+
+      ;; 保留排在首位的文字图元写入合并结果，删除其余碎片图元
+      (setq keep-en (caar sorted-items)
+            merged  ""
+            first-p T
+      )
+      (foreach it sorted-items
+        (if (/= (nth 3 it) "")
+          (if first-p
+            (setq merged  (nth 3 it)
+                  first-p nil
+            )
+            (setq merged (strcat merged sep (nth 3 it)))
+          )
+        )
+      )
+      (lc:set-entity-text keep-en merged)
+      (foreach it (cdr sorted-items)
+        (entdel (car it))
+      )
+      (princ (strcat "\n[LCTJOIN 完成] 已将 " (itoa (length sorted-items)) " 个碎片文字合并为: \"" merged "\""))
+    )
+  )
+  (lc:end-session)
+)
+
+;;; ----------------------------------------------------------------------------
+;;; 命令 11C (v1.1): LCFIND —— 框选区域（或全图）文字极速批量查找替换（支持文字与块属性）
+;;; ----------------------------------------------------------------------------
+(defun c:LCFIND ( / *error* find-str rep-str ss cnt el typ old-s new-s obj att-var att-lst)
+  (defun *error* (msg) (lc:handle-error msg))
+  (lc:begin-session '("CMDECHO"))
+  (setq find-str (getstring T "\n[LCFIND 批量查找替换] 请输入要查找的原文本内容: "))
+  (if (or (not find-str) (= find-str ""))
+    (princ "\n查找内容不能为空，操作已取消。")
+    (progn
+      (setq rep-str (getstring T (strcat "\n请输入将 [" find-str "] 替换为的新内容（直接回车表示删除该词）: ")))
+      (if (not rep-str) (setq rep-str ""))
+      (princ "\n请框选查找替换范围（直接回车则替换当前空间全部文字与块属性）: ")
+      (setq ss (ssget '((0 . "TEXT,MTEXT,INSERT"))))
+      (if (not ss)
+        (setq ss (ssget "_X" (list '(0 . "TEXT,MTEXT,INSERT") (cons 410 (getvar "CTAB")))))
+      )
+      (if (not ss)
+        (princ "\n未找到可处理的文字或属性块对象。")
+        (progn
+          (setq cnt 0)
+          (foreach en (lc:ss->elist ss)
+            (setq el  (entget en)
+                  typ (lc:dxf 0 el)
+            )
+            (if (= typ "INSERT")
+              (progn
+                (setq obj (vlax-ename->vla-object en))
+                (if (and (vlax-property-available-p obj 'HasAttributes)
+                         (= (vla-get-HasAttributes obj) :vlax-true)
+                    )
+                  (progn
+                    (setq att-var (vl-catch-all-apply 'vla-GetAttributes (list obj)))
+                    (if (not (vl-catch-all-error-p att-var))
+                      (progn
+                        (setq att-lst (vlax-safearray->list (vlax-variant-value att-var)))
+                        (foreach att att-lst
+                          (setq old-s (vla-get-TextString att))
+                          (if (vl-string-search find-str old-s)
+                            (progn
+                              (vla-put-TextString att (lc:str-replace-all old-s find-str rep-str))
+                              (setq cnt (1+ cnt))
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+              (progn
+                (setq old-s (lc:get-entity-text en))
+                (if (vl-string-search find-str old-s)
+                  (progn
+                    (setq new-s (lc:str-replace-all old-s find-str rep-str))
+                    (lc:set-entity-text en new-s)
+                    (setq cnt (1+ cnt))
+                  )
+                )
+              )
+            )
+          )
+          (princ (strcat "\n[LCFIND 完成] 共匹配并替换更新 " (itoa cnt) " 处文本对象。"))
         )
       )
     )
