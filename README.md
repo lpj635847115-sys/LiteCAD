@@ -5,6 +5,8 @@
 ![Platform](https://img.shields.io/badge/CAD-AutoCAD%20%7C%20%E4%B8%AD%E6%9C%9BCAD%20%7C%20%E6%B5%A9%E8%BE%B0CAD-orange.svg)
 ![ZeroBinary](https://img.shields.io/badge/Security-100%25%20Plaintext%20Source-brightgreen.svg)
 
+**简体中文 | [English](./README_EN.md)**
+
 **LiteCAD** 是一套秉持**“去繁就简、纯明文开源、免安装即拖即用”**理念开发的 CAD 高频效率插件工具箱。
 
 ---
@@ -103,7 +105,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_bundle.ps1 -IncludeGbk
 | **`LCBLKBASE`** | 原位修改图块基点 | 点选图块并重设基点，自动按各同名参照的缩放/旋转反向补偿插入点及属性位置，**图面已有图块零偏移不跑位** |
 | **`LCBLKREP`** | 图块批量原位替换 | 保留原图块的坐标、缩放比例、旋转角度、图层并自动继承同名属性值，一键将旧图块批量替换为新图块 |
 | **`LCJ`** | 一键智能连多段线 | 框选首尾相接的散碎直线、圆弧与多段线一键合并（可设模糊容差），省去原生 `PEDIT` 繁琐多步确认 |
-| **`LCOVER`** | 重线与重复文字清理 | 纯源码 $O(N \log N)$ 几何去重，一键清除完全重合的正反向线段、圆弧及重复文字，防止算量重复计入 |
+| **`LCOVER`** | 重线与重复文字清理 | 纯源码 `O(N log N)` 几何去重，一键清除完全重合的正反向线段、圆弧及重复文字，防止算量重复计入 |
 | **`LCGAP`** | 闭合缺口红圈检查 | 扫描边界曲线的悬挂自由端点并在独立图层 `LC_GAP_MARK` 绘制红圈标靶，一眼揪出 `HATCH` 填充漏气点（支持一键清除标记） |
 
 ### 上手体验与快捷配置（`src/ux_tools.lsp`）
@@ -134,6 +136,9 @@ LiteCAD/
 │   └── build_bundle.ps1     # 单文件便携版与旧版 CAD ANSI 编码打包脚本
 ├── tests/
 │   └── verify_lisp.ps1      # AutoLISP/DCL 词法括号平衡、模块覆盖与命令绑定校验脚本
+├── README.md                # 简体中文说明文档
+├── README_EN.md             # 英文说明文档 (English Documentation)
+├── CONTRIBUTING.md          # 开源贡献与开发规范指南
 ├── .gitignore               # Git 忽略规则（过滤 CAD 备份锁文件与临时构建目录）
 └── LICENSE                  # MIT 开源许可证
 ```
@@ -163,4 +168,4 @@ powershell -ExecutionPolicy Bypass -File .\tests\verify_lisp.ps1
 
 ## 开源协议
 
-本项目基于 [MIT License](./LICENSE) 开源，欢迎自由使用、修改与提交 Pull Request。
+本项目基于 [MIT License](./LICENSE) 开源，欢迎自由使用、修改并参阅 [CONTRIBUTING.md](./CONTRIBUTING.md) 提交 Pull Request。
