@@ -5,11 +5,11 @@
 // ============================================================================
 
 litecad_main_dialog : dialog {
-  label = "LiteCAD 轻量化效率工具箱 v1.1 (输入 LC 随时呼出)";
+  label = "LiteCAD 轻量化效率工具箱 v1.2 (输入 LC 随时呼出)";
   spacer_1;
 
   : row {
-    // 左侧功能区：图层急救 (6) + 算量与双向导表 (5) + 图框拆图与目录 (3)
+    // 左侧功能区：图层急救 (6) + 算量与双向导表 (5) + 图框拆图 (3) + 上手体验 (2)
     : column {
       : boxed_column {
         label = "一、图层控制与图纸急救";
@@ -36,9 +36,15 @@ litecad_main_dialog : dialog {
         : button { key = "cmd_LCSPLIT";     label = "[LCSPLIT]     多图框批量拆分为独立 DWG"; width = 36; fixed_width = true; }
         : button { key = "cmd_LCBATCHATTR"; label = "[LCBATCHATTR] 多图框属性批量同步修改";   width = 36; fixed_width = true; }
       }
+
+      : boxed_column {
+        label = "上手体验与快捷配置";
+        : button { key = "cmd_LCDEMO";  label = "[LCDEMO]  一键生成全功能测试样图"; width = 36; fixed_width = true; }
+        : button { key = "cmd_LCALIAS"; label = "[LCALIAS] 两字母极速短别名开关";   width = 36; fixed_width = true; }
+      }
     }
 
-    // 右侧功能区：文字排版与三剑客 (8) + 快速绘图标注 (4) + 快捷帮助
+    // 右侧功能区：文字排版与三剑客 (8) + 快速绘图标注 (4) + 图块维护与拓扑修复 (5)
     : column {
       : boxed_column {
         label = "二、文字排版、编号与深度编辑";
@@ -61,9 +67,12 @@ litecad_main_dialog : dialog {
       }
 
       : boxed_column {
-        label = "使用说明";
-        : text { label = "点击按钮即刻启动功能；所有操作均支持 Ctrl+Z 撤销。"; }
-        : button { key = "cmd_LCHELP"; label = "[LCHELP] 在命令行打印 26 个命令速查表"; width = 36; fixed_width = true; }
+        label = "六、图块维护与拓扑修复";
+        : button { key = "cmd_LCBLKBASE"; label = "[LCBLKBASE] 原位修改图块基点 (不跑位)"; width = 36; fixed_width = true; }
+        : button { key = "cmd_LCBLKREP";  label = "[LCBLKREP]  图块批量原位替换 (留属性)"; width = 36; fixed_width = true; }
+        : button { key = "cmd_LCJ";       label = "[LCJ]       散碎线段一键连为多段线";   width = 36; fixed_width = true; }
+        : button { key = "cmd_LCOVER";    label = "[LCOVER]    清除完全重合的重线与重字"; width = 36; fixed_width = true; }
+        : button { key = "cmd_LCGAP";     label = "[LCGAP]     闭合边界缺口红圈检查";     width = 36; fixed_width = true; }
       }
     }
   }
@@ -71,6 +80,12 @@ litecad_main_dialog : dialog {
   spacer_1;
   : row {
     alignment = centered;
+    : button {
+      key = "cmd_LCHELP";
+      label = "[LCHELP] 命令行 33 命令速查表";
+      width = 32;
+      fixed_width = true;
+    }
     : button {
       key = "cancel";
       label = "关闭面板 (ESC)";

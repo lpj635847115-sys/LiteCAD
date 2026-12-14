@@ -168,7 +168,8 @@ function Test-DclSyntax {
 }
 
 Write-Host "=== 1. 执行 AutoLISP 源码词法与括号平衡检查 ==="
-$lspFiles = @(Get-Item (Join-Path $rootDir "LiteCAD.lsp")) + @(Get-ChildItem (Join-Path $rootDir "src") -Filter "*.lsp")
+$srcFiles = @(Get-ChildItem (Join-Path $rootDir "src") -Filter "*.lsp")
+$lspFiles = @(Get-Item (Join-Path $rootDir "LiteCAD.lsp")) + $srcFiles
 $definedCommands = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
 foreach ($f in $lspFiles) {
@@ -178,7 +179,11 @@ foreach ($f in $lspFiles) {
     $raw = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
     $matches = [regex]::Matches($raw, '\(\s*defun\s+c:([A-Za-z0-9_-]+)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
     foreach ($m in $matches) {
-        [void]$definedCommands.Add($m.Groups[1].Value.ToUpperInvariant())
+        $cmdKey = $m.Groups[1].Value.ToUpperInvariant()
+        if (-not $definedCommands.Add($cmdKey)) {
+            Write-Host "[FAIL] 检测到重复定义的公开命令: c:$cmdKey (文件: $($f.Name))" -ForegroundColor Red
+            $hasError = $true
+        }
     }
 }
 
@@ -188,9 +193,23 @@ if (-not (Test-DclSyntax -FilePath $dclPath)) {
     $hasError = $true
 }
 
-Write-Host "`n=== 3. 执行跨文件命令与面板按钮一致性校验 ==="
+Write-Host "`n=== 3. 执行跨文件命令、模块覆盖与面板按钮一致性校验 ==="
 $dclContent = [System.IO.File]::ReadAllText($dclPath, [System.Text.Encoding]::UTF8)
 $loaderContent = [System.IO.File]::ReadAllText((Join-Path $rootDir "LiteCAD.lsp"), [System.Text.Encoding]::UTF8)
+$bundleScriptContent = [System.IO.File]::ReadAllText((Join-Path $rootDir "scripts\build_bundle.ps1"), [System.Text.Encoding]::UTF8)
+
+# 校验 src/ 下每个模块是否均被 LiteCAD.lsp 与 build_bundle.ps1 纳入加载/打包
+foreach ($sf in $srcFiles) {
+    $modName = $sf.Name
+    if ($loaderContent -notmatch [regex]::Escape("src\\$modName")) {
+        Write-Host "[FAIL] 模块 src/$modName 未在 LiteCAD.lsp 的加载列表中注册" -ForegroundColor Red
+        $hasError = $true
+    }
+    if ($bundleScriptContent -notmatch [regex]::Escape("src\$modName")) {
+        Write-Host "[FAIL] 模块 src/$modName 未在 scripts/build_bundle.ps1 的打包列表中注册" -ForegroundColor Red
+        $hasError = $true
+    }
+}
 
 $dclKeys = [regex]::Matches($dclContent, 'key\s*=\s*"cmd_([A-Za-z0-9_-]+)"') | ForEach-Object { $_.Groups[1].Value.ToUpperInvariant() }
 
@@ -203,9 +222,25 @@ foreach ($cmdName in $dclKeys) {
         Write-Host "[FAIL] DCL 按钮 cmd_$cmdName 未在 LiteCAD.lsp 的 cmd-map 中绑定" -ForegroundColor Red
         $hasError = $true
     }
+    if ($bundleScriptContent -notmatch "cmd_$cmdName") {
+        Write-Host "[FAIL] DCL 按钮 cmd_$cmdName 未在 scripts/build_bundle.ps1 的内嵌 cmd-map 中绑定" -ForegroundColor Red
+        $hasError = $true
+    }
 }
 
-Write-Host "已注册公开命令总数: $($definedCommands.Count) -> $($definedCommands -join ', ')"
+# 若 dist/ 中存在 UTF-8 单文件构建产物，顺带执行词法括号检查
+$distDir = Join-Path $rootDir "dist"
+if (Test-Path $distDir) {
+    $utf8Bundles = Get-ChildItem -Path $distDir -Filter "*LiteCAD_AllInOne.lsp" -ErrorAction SilentlyContinue
+    foreach ($bf in $utf8Bundles) {
+        Write-Host "`n=== 4. 执行单文件便携包词法与括号平衡检查 ==="
+        if (-not (Test-LispSyntax -FilePath $bf.FullName)) {
+            $hasError = $true
+        }
+    }
+}
+
+Write-Host "`n已注册公开命令总数: $($definedCommands.Count) -> $($definedCommands -join ', ')"
 Write-Host "DCL 面板绑定功能按钮数: $($dclKeys.Count)"
 
 if ($hasError) {

@@ -8,12 +8,13 @@
 ;;; 快速上手:
 ;;;   1. 将 LiteCAD.lsp 直接拖入 CAD 绘图窗口（或输入 APPLOAD 加载）；
 ;;;   2. 在命令行输入 LC 回车，即可打开可视化效率总控面板；
-;;;   3. 输入 LCHELP 可在命令行查看全部 26 个精选命令速查表。
+;;;   3. 输入 LCHELP 可在命令行查看全部 33 个精选命令速查表；
+;;;   4. 空白图输入 LCDEMO 可 1 秒生成全功能体验样图，输入 LCALIAS 可开关短别名。
 ;;; ============================================================================
 
 (vl-load-com)
 
-(setq *lc:version* "1.1.0")
+(setq *lc:version* "1.2.0")
 
 ;; 提取文件完整路径所在的目录（保留末尾反斜杠）
 (defun lc:dir-of-file (filepath / dir)
@@ -93,6 +94,8 @@
           "src\\stat_table.lsp"
           "src\\draw_dim.lsp"
           "src\\sheet_catalog.lsp"
+          "src\\block_topo.lsp"
+          "src\\ux_tools.lsp"
         )
         ok-all T
       )
@@ -176,6 +179,13 @@
                 ("cmd_LCCAT"       . c:LCCAT)
                 ("cmd_LCSPLIT"     . c:LCSPLIT)
                 ("cmd_LCBATCHATTR" . c:LCBATCHATTR)
+                ("cmd_LCBLKBASE"   . c:LCBLKBASE)
+                ("cmd_LCBLKREP"    . c:LCBLKREP)
+                ("cmd_LCJ"         . c:LCJ)
+                ("cmd_LCOVER"      . c:LCOVER)
+                ("cmd_LCGAP"       . c:LCGAP)
+                ("cmd_LCDEMO"      . c:LCDEMO)
+                ("cmd_LCALIAS"     . c:LCALIAS)
                 ("cmd_LCHELP"      . c:LCHELP)
               )
             )
@@ -244,16 +254,32 @@
   (princ "\n   LCCAT        多图框自动按行列排序并生成《图纸目录》（制表+导CSV）")
   (princ "\n   LCSPLIT      多图框按“序号_图号_图名”一键批量拆分为独立 DWG 文件")
   (princ "\n   LCBATCHATTR  跨多张图框批量修改指定块属性（如日期/版次/项目名）")
+  (princ "\n----------------------------------------------------------------------")
+  (princ "\n 【六、图块维护与拓扑修复】")
+  (princ "\n   LCBLKBASE    原位修改图块基点并自动补偿全图同名块（图面零偏移）")
+  (princ "\n   LCBLKREP     图块批量原位替换（完整保留坐标/比例/角度与同名属性）")
+  (princ "\n   LCJ          框选散碎直线、圆弧与多段线一键智能连接为多段线")
+  (princ "\n   LCOVER       一键清除完全重合的冗余线段、圆弧与重复文字")
+  (princ "\n   LCGAP        闭合边界缺口红圈检查器（一眼揪出 HATCH 填充漏气点）")
+  (princ "\n----------------------------------------------------------------------")
+  (princ "\n 【上手体验与快捷配置】")
+  (princ "\n   LCDEMO       在空白图一键生成六大分区全功能交互测试样图")
+  (princ "\n   LCALIAS      开关 12 个零冲突两字母极速短别名（自动记忆偏好）")
   (princ "\n======================================================================\n")
   (princ)
 )
 
-;; 启动时自动执行模块加载并打印欢迎提示
+;; 启动时自动执行模块加载、按需恢复短别名并打印欢迎提示
 (if (lc:load-modules)
-  (princ
-    (strcat
-      "\n>> LiteCAD v" *lc:version*
-      " 加载成功！输入 [LC] 打开可视化效率面板，输入 [LCHELP] 查看命令列表。 <<"
+  (progn
+    (if (fboundp 'lc:auto-restore-aliases)
+      (lc:auto-restore-aliases)
+    )
+    (princ
+      (strcat
+        "\n>> LiteCAD v" *lc:version*
+        " 加载成功！输入 [LC] 打开面板，[LCDEMO] 生成体验样图，[LCHELP] 查命令。 <<"
+      )
     )
   )
 )

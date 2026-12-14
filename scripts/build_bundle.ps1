@@ -34,7 +34,9 @@ $moduleFiles = @(
     "src\text_num.lsp",
     "src\stat_table.lsp",
     "src\draw_dim.lsp",
-    "src\sheet_catalog.lsp"
+    "src\sheet_catalog.lsp",
+    "src\block_topo.lsp",
+    "src\ux_tools.lsp"
 )
 
 $sb = [System.Text.StringBuilder]::new()
@@ -52,7 +54,7 @@ foreach ($rel in $moduleFiles) {
 }
 
 $embeddedLoader = @"
-(setq *lc:version* "1.1.0")
+(setq *lc:version* "1.2.0")
 
 ;; 动态生成临时 DCL 文件并打开可视化效率面板
 (defun c:LC ( / tmp-dcl fp dcl-id chosen cmd-map pair fn)
@@ -98,6 +100,13 @@ $($escapedDcl -join "`r`n")
             ("cmd_LCCAT"       . c:LCCAT)
             ("cmd_LCSPLIT"     . c:LCSPLIT)
             ("cmd_LCBATCHATTR" . c:LCBATCHATTR)
+            ("cmd_LCBLKBASE"   . c:LCBLKBASE)
+            ("cmd_LCBLKREP"    . c:LCBLKREP)
+            ("cmd_LCJ"         . c:LCJ)
+            ("cmd_LCOVER"      . c:LCOVER)
+            ("cmd_LCGAP"       . c:LCGAP)
+            ("cmd_LCDEMO"      . c:LCDEMO)
+            ("cmd_LCALIAS"     . c:LCALIAS)
             ("cmd_LCHELP"      . c:LCHELP)
           )
         )
@@ -126,11 +135,14 @@ $($escapedDcl -join "`r`n")
 
 (defun c:LCHELP ()
   (textscr)
-  (princ "\n[LiteCAD v1.1.0 单文件版] 核心命令: LC(面板) | LCZ, LCPURGE, LCLOFF, LCLISO, LCLON, LCLMRG | LCNUM, LCSUM, LCCALC, LCALIGN, LCAFFIX, LCTCOPY, LCTJOIN, LCFIND | LCSTAT, LCT2CSV, LCCSV2T, LCCRD, LCIMPCRD | LCAREA, LCCEN, LCDIMALIGN, LCBOX | LCCAT, LCSPLIT, LCBATCHATTR\n")
+  (princ "\n[LiteCAD v1.2.0 单文件版] 33个核心命令: LC(面板) | LCZ, LCPURGE, LCLOFF, LCLISO, LCLON, LCLMRG | LCNUM, LCSUM, LCCALC, LCALIGN, LCAFFIX, LCTCOPY, LCTJOIN, LCFIND | LCSTAT, LCT2CSV, LCCSV2T, LCCRD, LCIMPCRD | LCAREA, LCCEN, LCDIMALIGN, LCBOX | LCCAT, LCSPLIT, LCBATCHATTR | LCBLKBASE, LCBLKREP, LCJ, LCOVER, LCGAP | LCDEMO, LCALIAS\n")
   (princ)
 )
 
-(princ "\n>> LiteCAD 单文件版加载成功！输入 [LC] 打开可视化效率面板。 <<")
+(if (fboundp 'lc:auto-restore-aliases)
+  (lc:auto-restore-aliases)
+)
+(princ "\n>> LiteCAD v1.2.0 单文件版加载成功！输入 [LC] 打开面板，[LCDEMO] 生成测试样图。 <<")
 (princ)
 "@
 
