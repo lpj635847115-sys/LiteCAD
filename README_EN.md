@@ -5,7 +5,7 @@
 ![Platform](https://img.shields.io/badge/CAD-AutoCAD%20%7C%20ZWCAD%20%7C%20GstarCAD-orange.svg)
 ![ZeroBinary](https://img.shields.io/badge/Security-100%25%20Plaintext%20Source-brightgreen.svg)
 
-**[简体中文](./README.md) | English**
+**[简体中文](./README.md) | English | [日本語](./docs/README_JA.md) | [한국어](./docs/README_KO.md) | [Español](./docs/README_ES.md) | [Deutsch](./docs/README_DE.md) | [Русский](./docs/README_RU.md)**
 
 **LiteCAD** is a lightweight, 100% plaintext open-source AutoLISP/DCL productivity toolbox for **AutoCAD**, **ZWCAD**, and **GstarCAD** — engineered around simplicity, zero installation, zero compiled binaries, and zero shortcut conflicts.
 
@@ -140,6 +140,12 @@ LiteCAD/
 │   └── build_bundle.ps1     # Builds standalone single-file UTF-8 & legacy ANSI/GBK bundles
 ├── tests/
 │   └── verify_lisp.ps1      # Static lexer (parenthesis/brace balance, module coverage, UI binding checks)
+├── docs/
+│   ├── README_JA.md         # Japanese documentation (日本語)
+│   ├── README_KO.md         # Korean documentation (한국어)
+│   ├── README_ES.md         # Spanish documentation (Español)
+│   ├── README_DE.md         # German documentation (Deutsch)
+│   └── README_RU.md         # Russian documentation (Русский)
 ├── README.md                # Simplified Chinese documentation
 ├── README_EN.md             # English documentation (this file)
 ├── CONTRIBUTING.md          # Contribution & development guidelines

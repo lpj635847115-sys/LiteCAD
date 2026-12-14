@@ -5,9 +5,9 @@
 ![Platform](https://img.shields.io/badge/CAD-AutoCAD%20%7C%20%E4%B8%AD%E6%9C%9BCAD%20%7C%20%E6%B5%A9%E8%BE%B0CAD-orange.svg)
 ![ZeroBinary](https://img.shields.io/badge/Security-100%25%20Plaintext%20Source-brightgreen.svg)
 
-**简体中文 | [English](./README_EN.md)**
+**简体中文 | [English](./README_EN.md) | [日本語](./docs/README_JA.md) | [한국어](./docs/README_KO.md) | [Español](./docs/README_ES.md) | [Deutsch](./docs/README_DE.md) | [Русский](./docs/README_RU.md)**
 
-**LiteCAD** 是一套秉持**“去繁就简、纯明文开源、免安装即拖即用”**理念开发的 CAD 高频效率插件工具箱。
+**LiteCAD** 是一套秉持“**去繁就简、纯明文开源、免安装即拖即用**”理念开发的 CAD 高频效率插件工具箱。
 
 ---
 
@@ -136,6 +136,12 @@ LiteCAD/
 │   └── build_bundle.ps1     # 单文件便携版与旧版 CAD ANSI 编码打包脚本
 ├── tests/
 │   └── verify_lisp.ps1      # AutoLISP/DCL 词法括号平衡、模块覆盖与命令绑定校验脚本
+├── docs/
+│   ├── README_JA.md         # 日本語ドキュメント (Japanese)
+│   ├── README_KO.md         # 한국어 문서 (Korean)
+│   ├── README_ES.md         # Documentación en Español (Spanish)
+│   ├── README_DE.md         # Deutsche Dokumentation (German)
+│   └── README_RU.md         # Документация на русском языке (Russian)
 ├── README.md                # 简体中文说明文档
 ├── README_EN.md             # 英文说明文档 (English Documentation)
 ├── CONTRIBUTING.md          # 开源贡献与开发规范指南
