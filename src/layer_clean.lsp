@@ -2,7 +2,7 @@
 ;;; LiteCAD - 轻量化 CAD 效率插件工具箱
 ;;; 文件: src/layer_clean.lsp
 ;;; 说明: 模块一 —— 图层极速控制与图纸急救清理
-;;; 包含命令: LCZ, LCPURGE, LCLOFF, LCLISO, LCLON, LCLMRG
+;;; 包含命令: LCZ, LCPURGE, LCLOFF, LCLISO, LCLON, LCLMRG, LCLCUR
 ;;; ============================================================================
 
 ;; 将单个三维坐标点的 Z 值归零
@@ -322,3 +322,52 @@
 )
 
 (princ)
+
+;;; ----------------------------------------------------------------------------
+;;; 命令 7: LCLCUR —— 点选对象，将其所在图层置为当前图层（支持连续点选）
+;;; ----------------------------------------------------------------------------
+(defun c:LCLCUR ( / *error* sel en lay layers lay-obj res cnt)
+  (defun *error* (msg) (lc:handle-error msg))
+  (lc:begin-session '("CMDECHO"))
+  (setq cnt 0)
+  (while (setq sel (entsel "\n[LCLCUR 点选置为当前层] 请点选对象（回车结束）: "))
+    (setq en  (car sel)
+          lay (lc:dxf 8 (entget en))
+    )
+    (setq layers  (vla-get-Layers (lc:acdoc))
+          lay-obj (vl-catch-all-apply 'vla-Item (list layers lay))
+    )
+    (if (vl-catch-all-error-p lay-obj)
+      (princ (strcat "\n无法读取图层 [" lay "]，已跳过。"))
+      (progn
+        ;; 目标层若被冻结或关闭，先解冻并打开，否则无法设为当前层
+        (if (= (vla-get-Freeze lay-obj) :vlax-true)
+          (progn
+            (vl-catch-all-apply 'vla-put-Freeze (list lay-obj :vlax-false))
+            (princ (strcat "\n提示: 图层 [" lay "] 原为冻结状态，已自动解冻。"))
+          )
+        )
+        (if (= (vla-get-LayerOn lay-obj) :vlax-false)
+          (progn
+            (vl-catch-all-apply 'vla-put-LayerOn (list lay-obj :vlax-true))
+            (princ (strcat "\n提示: 图层 [" lay "] 原为关闭状态，已自动打开。"))
+          )
+        )
+        (setq res (vl-catch-all-apply 'setvar (list "CLAYER" lay)))
+        (if (vl-catch-all-error-p res)
+          (princ (strcat "\n警告: 无法将图层 [" lay "] 置为当前层（可能为外部参照依赖层）。"))
+          (progn
+            (setq cnt (1+ cnt))
+            (princ (strcat "\n当前图层已切换为: " lay))
+          )
+        )
+      )
+    )
+  )
+  (if (> cnt 0)
+    (princ (strcat "\n[LCLCUR 完成] 当前图层: " (getvar "CLAYER")))
+    (princ "\n[LCLCUR] 未切换图层。")
+  )
+  (lc:end-session)
+  (princ)
+)

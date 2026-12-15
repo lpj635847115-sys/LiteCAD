@@ -2,7 +2,7 @@
 ;;; LiteCAD - 轻量化 CAD 效率插件工具箱
 ;;; 文件: src/text_num.lsp
 ;;; 说明: 模块二 —— 文字极速排版、智能递增排号、图面数值计算与深度编辑
-;;; 包含命令: LCNUM, LCSUM, LCCALC, LCALIGN, LCAFFIX, LCTCOPY, LCTJOIN, LCFIND
+;;; 包含命令: LCNUM, LCSUM, LCCALC, LCALIGN, LCAFFIX, LCTCOPY, LCTJOIN, LCFIND, LCTHT
 ;;; ============================================================================
 
 ;; 安全设置 TEXT 或 MTEXT 图元的文本内容
@@ -581,3 +581,49 @@
 )
 
 (princ)
+
+;;; ----------------------------------------------------------------------------
+;;; 命令 11B: LCTHT —— 批量统一文字高度（单行文字与多行文字）
+;;; ----------------------------------------------------------------------------
+(defun c:LCTHT ( / *error* ss lst def-h new-h en el cnt fail res)
+  (defun *error* (msg) (lc:handle-error msg))
+  (lc:begin-session '("CMDECHO"))
+  (princ "\n[LCTHT 批量统一字高] 请框选需要统一字高的文字对象: ")
+  (setq ss (ssget '((0 . "TEXT,MTEXT"))))
+  (if (not ss)
+    (princ "\n未选择任何文字对象。")
+    (progn
+      (setq lst   (lc:ss->elist ss)
+            def-h (lc:dxf 40 (entget (car lst)))
+      )
+      (if (or (not def-h) (<= def-h 0.0))
+        (setq def-h (getvar "TEXTSIZE"))
+      )
+      (setq new-h (getdist (strcat "\n请输入目标字高 <" (rtos def-h 2 2) ">: ")))
+      (if (not new-h) (setq new-h def-h))
+      (if (<= new-h 0.0)
+        (princ "\n字高必须大于 0，未作修改。")
+        (progn
+          (setq cnt 0 fail 0)
+          (foreach en lst
+            (setq el (entget en))
+            (setq res (vl-catch-all-apply 'entmod (list (subst (cons 40 new-h) (assoc 40 el) el))))
+            (if (vl-catch-all-error-p res)
+              (setq fail (1+ fail))
+              (progn
+                (entupd en)
+                (setq cnt (1+ cnt))
+              )
+            )
+          )
+          (princ (strcat "\n[LCTHT 完成] 已将 " (itoa cnt) " 个文字字高统一为 " (rtos new-h 2 2) "。"))
+          (if (> fail 0)
+            (princ (strcat "\n警告: " (itoa fail) " 个文字修改失败（可能位于锁定图层）。"))
+          )
+        )
+      )
+    )
+  )
+  (lc:end-session)
+  (princ)
+)
