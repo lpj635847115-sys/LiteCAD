@@ -326,17 +326,22 @@
 ;;; ----------------------------------------------------------------------------
 ;;; 命令 7: LCLCUR —— 点选对象，将其所在图层置为当前图层（支持连续点选）
 ;;; ----------------------------------------------------------------------------
-(defun c:LCLCUR ( / *error* sel en lay layers lay-obj res cnt)
+(defun c:LCLCUR ( / *error* sel en lay layers lay-obj res cnt going)
   (defun *error* (msg) (lc:handle-error msg))
   (lc:begin-session '("CMDECHO"))
   (setq cnt 0)
-  (while (setq sel (entsel "\n[LCLCUR 点选置为当前层] 请点选对象（回车结束）: "))
-    (setq en  (car sel)
-          lay (lc:dxf 8 (entget en))
-    )
-    (setq layers  (vla-get-Layers (lc:acdoc))
-          lay-obj (vl-catch-all-apply 'vla-Item (list layers lay))
-    )
+  (setq going T)
+  (while going
+    (setvar "ERRNO" 0)
+    (setq sel (entsel "\n[LCLCUR 点选置为当前层] 请点选对象（回车结束）: "))
+    (cond
+      (sel
+        (setq en  (car sel)
+              lay (lc:dxf 8 (entget en))
+        )
+        (setq layers  (vla-get-Layers (lc:acdoc))
+              lay-obj (vl-catch-all-apply 'vla-Item (list layers lay))
+        )
     (if (vl-catch-all-error-p lay-obj)
       (princ (strcat "\n无法读取图层 [" lay "]，已跳过。"))
       (progn
@@ -362,6 +367,13 @@
           )
         )
       )
+    )
+      )
+      ;; ERRNO = 7 表示点到空白处: 提示后继续; 否则(回车)结束
+      ((= (getvar "ERRNO") 7)
+        (princ "\n未点中对象，请重新点选（回车结束）。")
+      )
+      (T (setq going nil))
     )
   )
   (if (> cnt 0)
