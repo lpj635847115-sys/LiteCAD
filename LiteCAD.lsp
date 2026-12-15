@@ -8,7 +8,7 @@
 ;;; 快速上手:
 ;;;   1. 将 LiteCAD.lsp 直接拖入 CAD 绘图窗口（或输入 APPLOAD 加载）；
 ;;;   2. 在命令行输入 LC 回车，即可打开可视化效率总控面板；
-;;;   3. 输入 LCHELP 可在命令行查看全部 33 个精选命令速查表；
+;;;   3. 输入 LCHELP 可在命令行查看全部 35 个精选命令速查表；
 ;;;   4. 空白图输入 LCDEMO 可 1 秒生成全功能体验样图，输入 LCALIAS 可开关短别名。
 ;;; ============================================================================
 
@@ -159,6 +159,7 @@
                 ("cmd_LCLISO"      . c:LCLISO)
                 ("cmd_LCLON"       . c:LCLON)
                 ("cmd_LCLMRG"      . c:LCLMRG)
+                ("cmd_LCLCUR"      . c:LCLCUR)
                 ("cmd_LCNUM"       . c:LCNUM)
                 ("cmd_LCSUM"       . c:LCSUM)
                 ("cmd_LCCALC"      . c:LCCALC)
@@ -167,6 +168,7 @@
                 ("cmd_LCTCOPY"     . c:LCTCOPY)
                 ("cmd_LCTJOIN"     . c:LCTJOIN)
                 ("cmd_LCFIND"      . c:LCFIND)
+                ("cmd_LCTHT"       . c:LCTHT)
                 ("cmd_LCSTAT"      . c:LCSTAT)
                 ("cmd_LCT2CSV"     . c:LCT2CSV)
                 ("cmd_LCCSV2T"     . c:LCCSV2T)
@@ -226,6 +228,7 @@
   (princ "\n   LCLISO       框选对象隔离图层（隐藏其余无关图层）")
   (princ "\n   LCLON        一键全开并解冻所有图层")
   (princ "\n   LCLMRG       点选源图层对象一键归并至目标图层")
+  (princ "\n   LCLCUR       点选对象一键将其所在图层设为当前图层（支持连续点选）")
   (princ "\n----------------------------------------------------------------------")
   (princ "\n 【二、文字排版、编号与深度编辑】")
   (princ "\n   LCNUM        智能递增编号刷（保留前导零，支持替换文字或连续布点）")
@@ -236,6 +239,7 @@
   (princ "\n   LCTCOPY      文字内容刷（点选源文字刷向目标文字，保留目标位置与格式）")
   (princ "\n   LCTJOIN      零碎单行/多行文字按阅读顺序一键智能合并")
   (princ "\n   LCFIND       框选区域或全图文字/块属性极速批量查找替换")
+  (princ "\n   LCTHT        框选文字批量统一字高（单行/多行文字）")
   (princ "\n----------------------------------------------------------------------")
   (princ "\n 【三、工程算量与 Excel 双向互通】")
   (princ "\n   LCSTAT       框选综合算量汇总（统计数量/长度/面积，制表或导 CSV）")

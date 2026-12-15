@@ -19,7 +19,7 @@ Large all-in-one CAD plugin suites are powerful, yet engineers working across di
 3. **Painful Cross-Platform Setup**: Heavy installers tied to specific AutoCAD versions make migration across machines or alternative DWG platforms (ZWCAD / GstarCAD) cumbersome.
 
 **How LiteCAD Solves This:**
-- **Pareto-Focused Toolbox (33 High-Impact Commands)**: Distills the everyday bottlenecks shared across Architecture, Civil, MEP, Structural, Survey, and Mechanical drafting into **6 core modules + 2 onboarding/UX utilities**.
+- **Pareto-Focused Toolbox (35 High-Impact Commands)**: Distills the everyday bottlenecks shared across Architecture, Civil, MEP, Structural, Survey, and Mechanical drafting into **6 core modules + 2 onboarding/UX utilities**.
 - **Visual Control Panel (`LC`)**: No need to memorize commands — type **`LC`** to open a clean two-column DCL button panel and trigger any tool with a single click.
 - **100% Plaintext Source Code**: Only readable `.lsp` and `.dcl` files. Zero `.exe`, `.dll`, or `.vlx` binaries — never triggers antivirus warnings and trivial to audit or fork.
 - **Undo-Safe & OSNAP-Safe Kernel**: Every command runs inside a guarded `UNDO` mark with a local `*error*` handler. Pressing `ESC` mid-command always restores `OSMODE` and other system variables cleanly, and every operation reverts in a single `Ctrl+Z`.
@@ -66,6 +66,7 @@ The standalone bundles are written to `dist/` and can be dragged onto any machin
 | **`LCLISO`** | Isolate Selected Layers | Keeps only the layers of selected entities visible and hides all other clutter layers |
 | **`LCLON`** | Unisolate / Thaw All | Turns on and thaws every layer in the drawing in one step |
 | **`LCLMRG`** | Pick-to-Merge Layers | Pick a source-layer entity and a target-layer entity to migrate all source objects onto the target layer and purge the empty layer |
+| **`LCLCUR`** | Pick-to-Set Current Layer | Click any entity to make its layer current (auto-thaws and turns on the target layer, repeatable) so you never dig through the layer dropdown |
 
 ### 2. Text Formatting, Numbering & Batch Editing (`src/text_num.lsp`)
 | Command | Feature | What It Solves |
@@ -78,6 +79,7 @@ The standalone bundles are written to `dist/` and can be dragged onto any machin
 | **`LCTCOPY`** | Text Content Painter | Copies text content from a source text/attribute onto multiple target texts while preserving each target's exact position, height, rotation, and layer |
 | **`LCTJOIN`** | Merge Fragmented Text | Joins broken `TEXT`/`MTEXT` fragments (common in PDF-to-DWG imports) in natural reading order (top-to-bottom, left-to-right) |
 | **`LCFIND`** | Scoped Find & Replace | Fast single-pass find-and-replace across selected (or all) `TEXT`, `MTEXT`, and block attributes — immune to infinite replacement loops |
+| **`LCTHT`** | Unify Text Height | Select `TEXT`/`MTEXT` and set them all to one height in a single step (defaults to the first object's height) |
 
 ### 3. Quantity Takeoff & Bidirectional Excel/CSV Exchange (`src/stat_table.lsp`)
 | Command | Feature | What It Solves |

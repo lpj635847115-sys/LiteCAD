@@ -19,7 +19,7 @@ Große CAD-Komplettpakete stoßen im täglichen interdisziplinären Einsatz häu
 3. **Aufwändige Migration**: Versionsabhängige Installer erschweren den Wechsel zwischen Arbeitsplätzen oder alternativen DWG-Plattformen.
 
 **Der Ansatz von LiteCAD:**
-- **Pareto-Fokus (33 praxiserprobte Kernbefehle)**: Bündelt die häufigsten Zeitfresser aus Architektur, Tiefbau, TGA, Tragwerksplanung, Vermessung und Maschinenbau in **6 Kernmodulen + 2 UX-Werkzeugen**.
+- **Pareto-Fokus (35 praxiserprobte Kernbefehle)**: Bündelt die häufigsten Zeitfresser aus Architektur, Tiefbau, TGA, Tragwerksplanung, Vermessung und Maschinenbau in **6 Kernmodulen + 2 UX-Werkzeugen**.
 - **Visuelles Bedienfeld (`LC`)**: Kein Auswendiglernen nötig — **`LC`** öffnet ein übersichtliches zweispaltiges DCL-Dialogfeld für den direkten Start per Klick.
 - **100 % lesbarer Klartext**: Nur `.lsp`- und `.dcl`-Dateien. Keine `.exe`-, `.dll`- oder `.vlx`-Binaries — null Fehlalarme und jederzeit erweiterbar.
 - **UNDO-sicherer & OSNAP-geschützter Kern**: Jeder Befehl nutzt eine geschützte `UNDO`-Gruppe mit lokalem `*error*`-Handler. Bei Abbruch per `ESC` werden `OSMODE` und Systemvariablen zuverlässig wiederhergestellt; ein einziges `Ctrl+Z` macht jede Aktion rückgängig.
@@ -52,7 +52,7 @@ Fertige Einzeldatei-Pakete stehen auch unter [GitHub Releases](https://github.co
 
 ---
 
-## Vollständige Befehlsreferenz (33 Befehle)
+## Vollständige Befehlsreferenz (35 Befehle)
 
 > Tipp: **`LC`** öffnet das Bedienfeld; **`LCHELP`** gibt die Übersicht direkt in der Befehlszeile aus.
 
@@ -65,6 +65,7 @@ Fertige Einzeldatei-Pakete stehen auch unter [GitHub Releases](https://github.co
 | **`LCLISO`** | Ausgewählte Layer isolieren | Zeigt nur die Layer der ausgewählten Objekte und blendet alle übrigen aus |
 | **`LCLON`** | Alle Layer einschalten/tauen | Schaltet sämtliche Layer ein und taut sie in einem Schritt |
 | **`LCLMRG`** | Layer per Klick zusammenführen | Quell- und Ziellayer per Objektklick wählen, alle Objekte verschieben und leeren Quelllayer bereinigen |
+| **`LCLCUR`** | Layer per Klick aktivieren | Objekt anklicken, um dessen Layer sofort zum aktuellen Layer zu machen (taut auf und schaltet ein, fortlaufend möglich) |
 
 ### 2. Textbearbeitung, Nummerierung & Rechnen (`src/text_num.lsp`)
 | Befehl | Funktion | Nutzen |
@@ -77,6 +78,7 @@ Fertige Einzeldatei-Pakete stehen auch unter [GitHub Releases](https://github.co
 | **`LCTCOPY`** | Textinhalts-Pinsel | Überträgt den reinen Textinhalt einer Quelle (inkl. Attribute) auf beliebig viele Zieltexte unter Beibehaltung von Position, Höhe, Drehwinkel und Layer |
 | **`LCTJOIN`** | Textfragmente verbinden | Fügt zerstückelte Texte (häufig nach PDF-zu-DWG-Import) in natürlicher Leserichtung (oben→unten, links→rechts) zusammen |
 | **`LCFIND`** | Bereichs-Suchen & Ersetzen | Schnelles Ein-Durchgang-Ersetzen in ausgewählten (oder allen) Texten und Blockattributen ohne Endlosschleifenrisiko |
+| **`LCTHT`** | Texthöhe vereinheitlichen | `TEXT`/`MTEXT` wählen und auf eine einheitliche Höhe setzen (Vorgabe: Höhe des ersten Objekts) |
 
 ### 3. Mengenermittlung & bidirektionaler Excel/CSV-Austausch (`src/stat_table.lsp`)
 | Befehl | Funktion | Nutzen |

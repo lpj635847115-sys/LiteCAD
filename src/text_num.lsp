@@ -2,7 +2,7 @@
 ;;; LiteCAD - 轻量化 CAD 效率插件工具箱
 ;;; 文件: src/text_num.lsp
 ;;; 说明: 模块二 —— 文字极速排版、智能递增排号、图面数值计算与深度编辑
-;;; 包含命令: LCNUM, LCSUM, LCCALC, LCALIGN, LCAFFIX, LCTCOPY, LCTJOIN, LCFIND
+;;; 包含命令: LCNUM, LCSUM, LCCALC, LCALIGN, LCAFFIX, LCTCOPY, LCTJOIN, LCFIND, LCTHT
 ;;; ============================================================================
 
 ;; 安全设置 TEXT 或 MTEXT 图元的文本内容
@@ -581,3 +581,90 @@
 )
 
 (princ)
+
+;;; ----------------------------------------------------------------------------
+;;; 辅助: 剥离 MTEXT 实体数据中的内联字高代码 \H...;，使统一字高生效
+;;; ----------------------------------------------------------------------------
+(defun lc:strip-mtext-h (str / pos end)
+  (while (setq pos (vl-string-search "\\H" str))
+    (setq end (vl-string-search ";" str pos))
+    (if end
+      (setq str (strcat (substr str 1 pos) (substr str (+ end 2))))
+      (setq str (substr str 1 pos))
+    )
+  )
+  str
+)
+
+(defun lc:mtext-strip-h (el / txt out chunk p)
+  ;; 合并 DXF 3/1 文本块, 剥离 \H 后按 250 字符重新分块, 紧随 DXF 40 之后写回
+  (setq txt "")
+  (foreach p el
+    (if (member (car p) '(1 3)) (setq txt (strcat txt (cdr p))))
+  )
+  (setq txt (lc:strip-mtext-h txt))
+  (while (> (strlen txt) 250)
+    (setq chunk (cons (cons 3 (substr txt 1 250)) chunk)
+          txt   (substr txt 251))
+  )
+  (setq chunk (reverse (cons (cons 1 txt) chunk)))
+  (foreach p el
+    (cond
+      ((member (car p) '(1 3)) nil)
+      ((= (car p) 40) (setq out (append (reverse chunk) (list p) out)))
+      (T (setq out (cons p out)))
+    )
+  )
+  (reverse out)
+)
+
+;;; ----------------------------------------------------------------------------
+;;; 命令 11B: LCTHT —— 批量统一文字高度（单行文字与多行文字）
+;;; ----------------------------------------------------------------------------
+(defun c:LCTHT ( / *error* ss lst def-h new-h en el cnt fail res)
+  (defun *error* (msg) (lc:handle-error msg))
+  (lc:begin-session '("CMDECHO"))
+  (princ "\n[LCTHT 批量统一字高] 请框选需要统一字高的文字对象: ")
+  (setq ss (ssget '((0 . "TEXT,MTEXT"))))
+  (if (not ss)
+    (princ "\n未选择任何文字对象。")
+    (progn
+      (setq lst   (lc:ss->elist ss)
+            def-h (lc:dxf 40 (entget (car lst)))
+      )
+      (if (or (not def-h) (<= def-h 0.0))
+        (setq def-h (getvar "TEXTSIZE"))
+      )
+      (initget 6)
+      (setq new-h (getdist (strcat "\n请输入目标字高 <" (rtos def-h 2 2) ">: ")))
+      (if (not new-h) (setq new-h def-h))
+      (if (<= new-h 0.0)
+        (princ "\n字高必须大于 0，未作修改。")
+        (progn
+          (setq cnt 0 fail 0)
+          (foreach en lst
+            (setq el (entget en))
+            (setq el (subst (cons 40 new-h) (assoc 40 el) el))
+            (if (= (lc:dxf 0 el) "MTEXT")
+              (setq el (lc:mtext-strip-h el))
+            )
+            (setq res (vl-catch-all-apply 'entmod (list el)))
+            (if (vl-catch-all-error-p res)
+              (setq fail (1+ fail))
+              (progn
+                (entupd en)
+                (setq cnt (1+ cnt))
+              )
+            )
+          )
+          (princ (strcat "\n[LCTHT 完成] 已将 " (itoa cnt) " 个文字字高统一为 " (rtos new-h 2 2) "。"))
+          (if (> fail 0)
+            (princ (strcat "\n警告: " (itoa fail) " 个文字修改失败（对象可能被其他程序占用或处于不可修改状态）。"))
+          )
+        )
+      )
+    )
+  )
+  (lc:end-session)
+  (princ)
+)

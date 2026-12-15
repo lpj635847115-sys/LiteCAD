@@ -9,7 +9,7 @@ litecad_main_dialog : dialog {
   spacer_1;
 
   : row {
-    // 左侧功能区：图层急救 (6) + 算量与双向导表 (5) + 图框拆图 (3) + 上手体验 (2)
+    // 左侧功能区：图层急救 (7) + 算量与双向导表 (5) + 图框拆图 (3) + 上手体验 (2)
     : column {
       : boxed_column {
         label = "一、图层控制与图纸急救";
@@ -19,6 +19,7 @@ litecad_main_dialog : dialog {
         : button { key = "cmd_LCLISO";  label = "[LCLISO]  框选对象图层隔离";         width = 36; fixed_width = true; }
         : button { key = "cmd_LCLON";   label = "[LCLON]   一键全开并解冻图层";       width = 36; fixed_width = true; }
         : button { key = "cmd_LCLMRG";  label = "[LCLMRG]  点选源层归并至目标层";     width = 36; fixed_width = true; }
+        : button { key = "cmd_LCLCUR";  label = "[LCLCUR]  点选对象置其图层为当前层";   width = 36; fixed_width = true; }
       }
 
       : boxed_column {
@@ -44,7 +45,7 @@ litecad_main_dialog : dialog {
       }
     }
 
-    // 右侧功能区：文字排版与三剑客 (8) + 快速绘图标注 (4) + 图块维护与拓扑修复 (5)
+    // 右侧功能区：文字排版与三剑客 (9) + 快速绘图标注 (4) + 图块维护与拓扑修复 (5)
     : column {
       : boxed_column {
         label = "二、文字排版、编号与深度编辑";
@@ -56,6 +57,7 @@ litecad_main_dialog : dialog {
         : button { key = "cmd_LCTCOPY"; label = "[LCTCOPY] 文字内容刷 (保留目标格式)";  width = 36; fixed_width = true; }
         : button { key = "cmd_LCTJOIN"; label = "[LCTJOIN] 零碎单行/多行文字智能合并";  width = 36; fixed_width = true; }
         : button { key = "cmd_LCFIND";  label = "[LCFIND]  框选区域极速批量查找替换";   width = 36; fixed_width = true; }
+        : button { key = "cmd_LCTHT";   label = "[LCTHT]   框选文字批量统一字高";       width = 36; fixed_width = true; }
       }
 
       : boxed_column {
@@ -82,7 +84,7 @@ litecad_main_dialog : dialog {
     alignment = centered;
     : button {
       key = "cmd_LCHELP";
-      label = "[LCHELP] 命令行 33 命令速查表";
+      label = "[LCHELP] 命令行 35 命令速查表";
       width = 32;
       fixed_width = true;
     }

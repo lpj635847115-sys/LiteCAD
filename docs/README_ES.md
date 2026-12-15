@@ -19,7 +19,7 @@ Los paquetes CAD masivos suelen presentar tres problemas recurrentes en el traba
 3. **Instalación poco portable**: Los instaladores dependientes de versiones específicas dificultan migrar entre equipos o cambiar a plataformas DWG alternativas.
 
 **La solución de LiteCAD:**
-- **Enfoque Pareto (33 comandos de alto impacto)**: Reúne las tareas repetitivas más costosas de arquitectura, ingeniería civil, instalaciones, estructuras, topografía y mecánica en **6 módulos principales + 2 utilidades de experiencia**.
+- **Enfoque Pareto (35 comandos de alto impacto)**: Reúne las tareas repetitivas más costosas de arquitectura, ingeniería civil, instalaciones, estructuras, topografía y mecánica en **6 módulos principales + 2 utilidades de experiencia**.
 - **Panel visual de control (`LC`)**: No hace falta memorizar comandos — basta escribir **`LC`** para abrir un panel DCL de dos columnas y lanzar cualquier herramienta con un clic.
 - **100 % código fuente legible**: Solo archivos `.lsp` y `.dcl`. Sin `.exe`, `.dll` ni `.vlx` — cero alertas de antivirus y personalización inmediata.
 - **Núcleo seguro con UNDO y protección de OSNAP**: Cada comando opera dentro de un bloque `UNDO` con gestor local `*error*`. Pulsar `ESC` a mitad de ejecución restaura siempre `OSMODE` y demás variables del sistema, y todo se revierte con un solo `Ctrl+Z`.
@@ -52,7 +52,7 @@ Los paquetes listos para descargar también están disponibles en [GitHub Releas
 
 ---
 
-## Referencia completa de comandos (33 comandos)
+## Referencia completa de comandos (35 comandos)
 
 > Consejo: Escriba **`LC`** para abrir el panel visual o **`LCHELP`** para ver el resumen en la línea de comandos.
 
@@ -65,6 +65,7 @@ Los paquetes listos para descargar también están disponibles en [GitHub Releas
 | **`LCLISO`** | Aislar capas seleccionadas | Mantiene visibles solo las capas de los objetos seleccionados y oculta el resto |
 | **`LCLON`** | Activar y descongelar todo | Activa y descongela todas las capas del dibujo en un solo paso |
 | **`LCLMRG`** | Fusionar capas por clic | Seleccione una entidad de origen y otra de destino para migrar todos los objetos y purgar la capa vacía |
+| **`LCLCUR`** | Capa actual por clic | Haga clic en un objeto para convertir su capa en la capa actual (descongela y activa la capa si hace falta, uso continuo) |
 
 ### 2. Edición de texto, numeración y cálculo (`src/text_num.lsp`)
 | Comando | Función | Problema que resuelve |
@@ -77,6 +78,7 @@ Los paquetes listos para descargar también están disponibles en [GitHub Releas
 | **`LCTCOPY`** | Brocha de contenido de texto | Copia el contenido de un texto o atributo sobre múltiples textos destino manteniendo posición, altura, rotación y capa originales |
 | **`LCTJOIN`** | Unir textos fragmentados | Une fragmentos dispersos (típicos al importar PDF a DWG) en orden natural de lectura (de arriba abajo y de izquierda a derecha) |
 | **`LCFIND`** | Buscar y reemplazar por área | Reemplazo rápido en una sola pasada en textos y atributos seleccionados (o todo el plano), inmune a bucles infinitos |
+| **`LCTHT`** | Unificar altura de texto | Seleccione `TEXT`/`MTEXT` y asigne una altura única a todos (por defecto la del primer objeto) |
 
 ### 3. Mediciones e intercambio bidireccional Excel/CSV (`src/stat_table.lsp`)
 | Comando | Función | Problema que resuelve |
